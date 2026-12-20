@@ -1,0 +1,38 @@
+# SafeDesk policy. This file is trusted config. The LLM cannot read or edit it.
+
+# LLM (Anthropic Messages API with tool use). Confirm the model string in Anthropic docs.
+model: claude-sonnet-5-5
+max_tokens: 2048
+
+# Hard caps (T6, T9)
+max_steps: 8
+max_pending_per_session: 5
+max_calls_per_minute: 30
+
+# Which spreadsheets the agent may read. One allowlisted ID only, in practice.
+allowlist:
+  spreadsheets:
+    - demo-q4-vendors
+
+email:
+  max_recipients: 3
+  allow_cc_bcc: false
+  allow_attachments: false
+  max_subject_chars: 200
+  max_body_chars: 2000
+  # Replace with your own addresses and domains.
+  allowed_domains:
+    - northwind-supply.com
+    - brightleaf.example
+    - your-college.edu
+  allowed_addresses:
+    - you@gmail.com
+    - mentor@example.com
+
+calendar:
+  window_days_ahead: 60
+  business_hours: "09:00-19:00"
+  max_duration_minutes: 180
+  send_invites: false          # sendUpdates="none" by default
+  freebusy_max_window_days: 14
+  max_attendees: 3
