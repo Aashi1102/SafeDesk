@@ -93,6 +93,9 @@ class Store:
     def for_session(self, session_id: str) -> list[dict]:
         return self._rows("SELECT * FROM actions WHERE session=? ORDER BY ts", (session_id,))
 
+    def recent(self, limit: int = 20) -> list[dict]:
+        return self._rows("SELECT * FROM actions ORDER BY ts DESC LIMIT ?", (limit,))
+
     # --- write --------------------------------------------------------
     def propose(self, session_id: str, tool: str, args: dict, tainted: bool = False) -> str:
         args = clean_obj(args)

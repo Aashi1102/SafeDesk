@@ -23,6 +23,11 @@ def cfg(tmp_path, monkeypatch):
     monkeypatch.setenv("SAFEDESK_AUDIT", str(tmp_path / "audit.jsonl"))
     c = Config.load(ROOT / "config" / "policy.yaml")
     c.state_dir = tmp_path
+    # Tests always use the demo sheet ID and demo email allowlist, even if the
+    # local policy lists a real sheet and real addresses.
+    c.spreadsheets = [SHEET_ID]
+    c.email.allowed_domains = ["northwind-supply.com", "brightleaf.example", "your-college.edu"]
+    c.email.allowed_addresses = ["you@gmail.com", "mentor@example.com"]
     return c
 
 

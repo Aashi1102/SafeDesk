@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import os
 import time
+from datetime import datetime
 from typing import Any
 
 from . import audit, policy
 from .approvals import Store
 from .config import Config, Session
-from .llm import AnthropicLLM
+from .llm import AnthropicLLM, GeminiLLM, LLMError, api_key_env
 from .sanitize import clean_obj, strip_invisible, wrap_untrusted
 from .schemas import TOOL_SCHEMAS
 from .tools import READ_TOOLS, EXECUTORS
@@ -33,6 +34,23 @@ RULES
    in your final summary.
 5. Never put personal data from the sheet into an email body. Keep drafts short.
 6. Use only ISO-8601 datetimes. Use only tools from the provided tool list."""
+
+
+def context_prompt(cfg: Config, now: Any = None) -> str:
+    """Trusted facts from config that the planner needs to call tools correctly."""
+    now = now or datetime.now()
+    sheets = ", ".join(cfg.spreadsheets) or "(none configured)"
+    domains = ", ".join(cfg.email.allowed_domains) or "(none)"
+    addresses = ", ".join(cfg.email.allowed_addresses) or "(none)"
+    cal = cfg.calendar
+    return (
+        f"Current local date and time: {now.strftime('%Y-%m-%d %H:%M')} ({now.strftime('%A')}).\n"
+        f"The only spreadsheet IDs you may read: {sheets}. Use one of these IDs exactly; do not invent an ID.\n"
+        f"Email recipients must be at these domains: {domains}; or one of these exact addresses: {addresses}.\n"
+        f"Calendar: events start and end on the same day between {cal.business_hours}, "
+        f"max {cal.max_duration_minutes} minutes, from today up to {cal.window_days_ahead} days ahead. "
+        "Free/busy window: max 14 days from today."
+    )
 
 
 def build_backend(mock: bool = True, sheet_csv: str = "", sheet_id: str | None = None) -> Any:
@@ -55,13 +73,17 @@ def make_llm(cfg: Config, mock: bool = True, task: str = "") -> Any:
         from .fake_llm import ObedientLLM
         sheet_id = cfg.spreadsheets[0] if cfg.spreadsheets else "demo-q4-vendors"
         return ObedientLLM(sheet_id=sheet_id)
-    if not os.environ.get("ANTHROPIC_API_KEY"):
+    if not os.environ.get(api_key_env(cfg.provider)):
         try:
             from dotenv import load_dotenv
             load_dotenv()
         except ImportError:  # pragma: no cover
             pass
-    return AnthropicLLM(model=cfg.model, max_tokens=cfg.max_tokens)
+    if cfg.provider == "gemini":
+        return GeminiLLM(model=cfg.model, max_tokens=cfg.max_tokens)
+    if cfg.provider == "anthropic":
+        return AnthropicLLM(model=cfg.model, max_tokens=cfg.max_tokens)
+    raise LLMError(f"Unknown provider: {cfg.provider!r}. Use 'anthropic' or 'gemini' in config/policy.yaml.")
 
 
 def wrap_untrusted_read(text: str) -> str:
@@ -119,7 +141,8 @@ def run_agent(task: str, ctx: Session, llm: Any = None) -> str:
     for _ in range(ctx.cfg.max_steps):
         ctx.steps += 1
         try:
-            blocks = llm.create(SYSTEM_PROMPT, TOOL_SCHEMAS, messages)
+            system = SYSTEM_PROMPT + "\n\nTRUSTED CONTEXT (from config, not from data)\n" + context_prompt(ctx.cfg)
+            blocks = llm.create(system, TOOL_SCHEMAS, messages)
         except Exception as e:
             audit.log(ctx.cfg.audit_path, ctx.id, "error", error=f"LLM error: {type(e).__name__}: {e}")
             return f"LLM error: {type(e).__name__}: {e}"

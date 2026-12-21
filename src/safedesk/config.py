@@ -60,6 +60,7 @@ class CalendarPolicy:
 
 @dataclass
 class Config:
+    provider: str = "anthropic"
     model: str = "claude-sonnet-5-5"
     max_tokens: int = 2048
     max_steps: int = 8
@@ -84,11 +85,22 @@ class Config:
         p = Path(path) if path else default_policy_path()
         raw: dict[str, Any] = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
         email = EmailPolicy(**(raw.get("email") or {}))
-        email.allowed_domains = [d.lower() for d in email.allowed_domains]
-        email.allowed_addresses = [a.lower() for a in email.allowed_addresses]
+        email.allowed_domains = [d.strip().lower() for d in email.allowed_domains]
+        email.allowed_addresses = [a.strip().lower() for a in email.allowed_addresses]
+        for d in email.allowed_domains:
+            if "@" in d or "/" in d or " " in d or not d:
+                raise ValueError(
+                    f"policy.yaml: allowed_domains entry {d!r} must be a domain name only "
+                    "(for example: oriental.ac.in). Put full addresses in allowed_addresses."
+                )
         cal = CalendarPolicy(**(raw.get("calendar") or {}))
+        provider = (os.environ.get("SAFEDESK_PROVIDER") or raw.get("provider") or cls.provider).strip().lower()
+        model = str(os.environ.get("SAFEDESK_MODEL") or raw.get("model", cls.model)).strip()
+        if model.startswith("models/"):  # Gemini resource name; the API path already has /models/
+            model = model[len("models/"):]
         return cls(
-            model=raw.get("model", cls.model),
+            provider=provider,
+            model=model,
             max_tokens=int(raw.get("max_tokens", cls.max_tokens)),
             max_steps=int(raw.get("max_steps", cls.max_steps)),
             max_pending=int(raw.get("max_pending_per_session", cls.max_pending)),

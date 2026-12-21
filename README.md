@@ -63,14 +63,16 @@ Mock mode uses the **obedient fake LLM** (`src/safedesk/fake_llm.py`): it follow
 
 Reset the demo: `--reset` deletes the local SQLite queue. The audit log stays append-only in `~/.safedesk/audit.jsonl`.
 
-## Real Google + Claude setup
+## Real Google + LLM setup
+
+The planner LLM can be **Google Gemini** (default in `config/policy.yaml`; free key at https://aistudio.google.com/apikey) or **Anthropic Claude**. Set `provider: gemini` or `provider: anthropic` and `model` in `config/policy.yaml`.
 
 Use a dedicated test Google account and a sample vendor sheet with columns: `Vendor, Contact Email, Invoice Due, Status, Notes`.
 
 1. **Create a Google Cloud project** and enable the **Google Sheets API**, **Gmail API** and **Google Calendar API**.
 2. **Configure the OAuth consent screen** in **Testing** mode and add your test account as a test user.
 3. **Create an OAuth client** of type **Desktop app** and download the JSON. Save it to `~/.safedesk/client_secret.json` (or set `GOOGLE_CLIENT_SECRETS`).
-4. **Edit `config/policy.yaml`:** put your spreadsheet ID under `allowlist.spreadsheets`, and your real vendor addresses/domains under `email.allowed_addresses` / `email.allowed_domains`. Set your Anthropic key in `.env` (`ANTHROPIC_API_KEY=...`). The default model is `claude-sonnet-5-5`; change `model` if you use another.
+4. **Edit `config/policy.yaml`:** put your spreadsheet ID under `allowlist.spreadsheets`, and your real vendor addresses/domains under `email.allowed_addresses` / `email.allowed_domains`. Set your LLM key in `.env`: `GEMINI_API_KEY=...` for Gemini (default model `gemini-helium`; if one model returns 503 "high demand", switch to `gemini-3.8-flash` or `gemini-3.5-flash-lite`), or `ANTHROPIC_API_KEY=...` for Claude (`provider: anthropic`). `SAFEDESK_PROVIDER` and `SAFEDESK_MODEL` in `.env` override the policy file.
 5. **Run once without `--mock`.** The first run opens a browser for OAuth and writes `~/.safedesk/read_token.json` (read-only scopes). The first executed write asks again and writes `~/.safedesk/write_token.json` (write scopes, used only by the Executor).
    ```bash
    python -m safedesk --no-review "Check the Q4 vendor sheet, draft reminders to vendors with overdue invoices, and book a 30-minute finance review on Thursday."
@@ -78,7 +80,7 @@ Use a dedicated test Google account and a sample vendor sheet with columns: `Ven
    ```
 6. **Keep both tokens and `.env` out of git.** They are in `.gitignore`. Enable the pre-commit secret scan: `pip install pre-commit && pre-commit install`.
 
-> The Google and Anthropic code paths are implemented but were not run against live accounts in this build (no credentials in the test environment). Mock mode and all tests run offline.
+> The Google, Gemini and Anthropic code paths are implemented but were not run against live accounts in this build (no credentials in the test environment). Mock mode and all tests run offline. The Gemini request/response mapping is covered by offline tests in `tests/test_llm_gemini.py`.
 
 ## Security model (5 layers)
 

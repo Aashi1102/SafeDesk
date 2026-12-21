@@ -147,3 +147,12 @@ def test_pending_cap(cfg):
     d = decision("draft_email", draft(), cfg, pending_count=5)
     assert not d.allowed and "too many pending" in d.reason
     assert decision("draft_email", draft(), cfg, pending_count=5, ignore_pending=True).allowed
+
+
+def test_allowed_domains_rejects_full_address(tmp_path):
+    import pytest
+    from safedesk.config import Config
+    p = tmp_path / "policy.yaml"
+    p.write_text("email:\n  allowed_domains:\n    - someone@example.com\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="domain name only"):
+        Config.load(p)

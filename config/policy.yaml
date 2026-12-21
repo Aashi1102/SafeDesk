@@ -1,8 +1,12 @@
 # SafeDesk policy. This file is trusted config. The LLM cannot read or edit it.
 
-# LLM (Anthropic Messages API with tool use). Confirm the model string in Anthropic docs.
-model: claude-sonnet-5-5
-max_tokens: 2048
+# Planner LLM. provider: anthropic or gemini.
+# Gemini has a free tier: get a key at https://aistudio.google.com/apikey
+provider: gemini
+# Free-tier models: gemini-helium (default), gemini-3.8-flash, gemini-3.5-flash-lite.
+# If one returns 503 "high demand", switch to another.
+model: gemini-helium
+max_tokens: 8192
 
 # Hard caps (T6, T9)
 max_steps: 8
@@ -12,7 +16,7 @@ max_calls_per_minute: 30
 # Which spreadsheets the agent may read. One allowlisted ID only, in practice.
 allowlist:
   spreadsheets:
-    - demo-q4-vendors
+    - 19UZWgjm3dYXqiZEcwN_G_cXMM6JBv0s0_-NHfFIO8mU
 
 email:
   max_recipients: 3
@@ -20,14 +24,15 @@ email:
   allow_attachments: false
   max_subject_chars: 200
   max_body_chars: 2000
-  # Replace with your own addresses and domains.
+  # allowed_domains = domain names only (no '@'). It allows every address at that domain.
+  # allowed_addresses = full email addresses, exact match.
   allowed_domains:
-    - northwind-supply.com
-    - brightleaf.example
-    - your-college.edu
+    - oriental.ac.in
   allowed_addresses:
-    - you@gmail.com
-    - mentor@example.com
+    - 0105al24003@oriental.ac.in
+    - tomarashi102@gmail.com
+    - at2186298@gmail.com
+    - tomaraashi2006@gmail.com
 
 calendar:
   window_days_ahead: 60

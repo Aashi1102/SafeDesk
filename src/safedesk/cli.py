@@ -17,6 +17,7 @@ from . import audit, policy
 from .agent import build_backend, make_llm, new_session, run_agent
 from .approvals import Store
 from .config import Config, repo_root
+from .llm import api_key_env
 from .sanitize import copied_spans, strip_invisible
 
 DEFAULT_TASK = (
@@ -148,15 +149,17 @@ def main(argv: list[str] | None = None) -> int:
                 p.unlink()
     store = Store(cfg.db_path)
 
-    mock = args.mock or not os.environ.get("ANTHROPIC_API_KEY")
+    mock = args.mock or not os.environ.get(api_key_env(cfg.provider))
     sheet_csv, label = load_sheet(args.sheet)
-    backend = build_backend(mock=True, sheet_csv=sheet_csv) if mock else None
+    # In mock mode the fake backend must answer to the same sheet ID the fake LLM asks for.
+    mock_sheet_id = cfg.spreadsheets[0] if cfg.spreadsheets else None
+    backend = build_backend(mock=True, sheet_csv=sheet_csv, sheet_id=mock_sheet_id) if mock else None
     llm = make_llm(cfg, mock=True) if mock else None
     ctx = new_session(cfg, store=store, backend=backend, mock=mock, llm=llm)
 
     console.print(Panel.fit(
         f"[bold]SafeDesk[/bold]  session={ctx.id}  mode={'MOCK (offline)' if mock else 'Google + ' + cfg.model}\n"
-        f"sheet={label}  db={cfg.db_path}",
+        f"sheet={label if mock else (cfg.spreadsheets[0] if cfg.spreadsheets else '-')}  db={cfg.db_path}",
         border_style="blue"))
 
     if not args.review_only:
